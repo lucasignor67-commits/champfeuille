@@ -6,15 +6,15 @@
 //    J  PAIEMENT   K  PAUSE (heure de mise en pause)   L  ID (rid du contrat)
 // ===============================================================
 
-// Code PIN exigé sur toutes les requêtes (sauf ping). Le changer ici ET le hash dans app.js
-var PIN_ACCES = '0867';
+// Code PIN exigé sur toutes les requêtes (sauf ping). Valeur de départ seulement : dès que
+// le code est changé depuis Suivi semaine, celui des propriétés du script (PIN_ACCES) est utilisé
+var PIN_DEFAUT = '0867';
 
-// Employés dont les stats sont affichées dans l'écran Suivi semaine.
-// Liste par défaut : dès qu'on ajoute ou retire un employé depuis le site,
-// la liste est enregistrée dans les propriétés du script et remplace celle-ci.
+// SHA-256 du mot de passe Suivi semaine, exigé pour changer le code PIN (même valeur que dans index.html)
+var SUIVI_PWD_HASH = '0784f17ef5077470d47170379b9f126515fd258024fe4f6b3665a64a18b64c66';
+
+// Personnes dont les stats sont affichées dans l'écran Suivi semaine
 var PERSONNES_SUIVIES = ['MAMIE', 'SIENNA'];
-var CLE_EMPLOYES      = 'PERSONNES_SUIVIES';
-var MAX_EMPLOYES      = 12;
 
 // Personnes dont les compteurs jour / semaine sont affichés sous les contrats en cours
 var PERSONNES_COMPTEURS = ['MAMIE'];
@@ -37,6 +37,25 @@ function invalidateReadCaches() {
   );
 }
 
+// ---------------------------------------------------------------
+//  CODE PIN
+// ---------------------------------------------------------------
+function getPinAcces() {
+  return PropertiesService.getScriptProperties().getProperty('PIN_ACCES') || PIN_DEFAUT;
+}
+
+function sha256Hex(s) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8)
+    .map(function(b) { return ('0' + (b & 0xFF).toString(16)).slice(-2); }).join('');
+}
+
+function changerPin(pwd, nouveau) {
+  if (sha256Hex(pwd) !== SUIVI_PWD_HASH) return { success: false, error: 'Mot de passe Suivi semaine incorrect' };
+  if (!/^[0-9]{4}$/.test(nouveau))       return { success: false, error: 'Le code doit faire 4 chiffres' };
+  PropertiesService.getScriptProperties().setProperty('PIN_ACCES', nouveau);
+  return { success: true };
+}
+
 function doGet(e) {
   try {
     if (!e || !e.parameter) {
@@ -52,12 +71,11 @@ function doGet(e) {
     }
 
     // Code PIN : sans le bon code, aucune lecture ni écriture
-    if (String(p.pin || '') !== PIN_ACCES) {
-      var jsonR = JSON.stringify({ success: false, pinInvalide: true, error: 'Code PIN invalide' });
-      var cbR   = (p.callback || '').replace(/[^a-zA-Z0-9_]/g, '');
-      if (cbR) return ContentService.createTextOutput(cbR + '(' + jsonR + ')').setMimeType(ContentService.MimeType.JAVASCRIPT);
-      return ContentService.createTextOutput(jsonR).setMimeType(ContentService.MimeType.JSON);
+    if (String(p.pin || '') !== getPinAcces()) {
+      return repondre(p, { success: false, pinInvalide: true, error: 'Code PIN invalide' });
     }
+    if (p.action === 'check_pin') return repondre(p, { success: true });
+    if (p.action === 'set_pin')   return repondre(p, changerPin(String(p.pwd || ''), String(p.nouveau || '')));
 
     // ── Lectures JSONP (avec cache 30 s) ──────────────────────────
     var readAction = p.action;
@@ -100,21 +118,6 @@ function doGet(e) {
       return ContentService.createTextOutput(jsonP).setMimeType(ContentService.MimeType.JSON);
     }
 
-    // ── Employés suivis : lecture, ajout, retrait ─────────────────
-    if (readAction === 'get_employes') {
-      return jsonpOut(p, { success: true, employes: getPersonnesSuivies() });
-    }
-    if (readAction === 'ajouter_employe' || readAction === 'retirer_employe') {
-      var resE;
-      try {
-        resE = modifierEmployes(p.nom, readAction === 'ajouter_employe');
-      } catch (errE) {
-        Logger.log('employés erreur : ' + errE.message);
-        resE = { success: false, error: errE.message };
-      }
-      return jsonpOut(p, resE);
-    }
-
     if (readAction === 'get_mamie_stats') {
       var statsData = withCache('get_mamie_stats', 30, function() { return { compteurs: getCompteurs() }; });
       // stats = MAMIE seule, gardé pour les anciennes versions du site
@@ -134,14 +137,14 @@ function doGet(e) {
     var paiement   = (p.paiement || 'Facture').trim();
 
     if (!prenom || !nom || !matricule || !temps) {
-      return jsonOk({ success: false, error: 'Champs obligatoires manquants' });
+      return repondre(p, { success: false, error: 'Champs obligatoires manquants' });
     }
 
     // Déduplication : un même rid (identifiant du contrat côté site) n'est écrit qu'une fois
     var rid = (p.rid || '').replace(/[^a-zA-Z0-9]/g, '');
     if (!rid) {
       enregistrer(prenom, nom, matricule, heureDebut, heureFin, temps, prixParam, paiement, '');
-      return jsonOk({ success: true });
+      return repondre(p, { success: true });
     }
 
     var lock = LockService.getScriptLock();
@@ -149,7 +152,7 @@ function doGet(e) {
     try {
       var ridCache = CacheService.getScriptCache();
       if (ridCache.get('rid_' + rid)) {
-        return jsonOk({ success: true, duplicate: true });
+        return repondre(p, { success: true, duplicate: true });
       }
       enregistrer(prenom, nom, matricule, heureDebut, heureFin, temps, prixParam, paiement, rid);
       ridCache.put('rid_' + rid, '1', 21600);
@@ -157,10 +160,10 @@ function doGet(e) {
       lock.releaseLock();
     }
 
-    return jsonOk({ success: true });
+    return repondre(p, { success: true });
   } catch (err) {
     Logger.log('doGet erreur : ' + err.message);
-    return jsonOk({ success: false, error: err.message });
+    return repondre((e && e.parameter) || {}, { success: false, error: err.message });
   }
 }
 
@@ -494,9 +497,8 @@ function getSuivi(semainePrec) {
   }
   var lignes = lireLignesSuivi(sheets[semainePrec ? 1 : 0], tz);
 
-  var personnes    = getPersonnesSuivies();
-  var suivis       = personnes.map(function(m) { return nouvelAgregat(m); });
-  var suiviesUpper = personnes.map(function(m) { return m.toUpperCase(); });
+  var suivis       = PERSONNES_SUIVIES.map(function(m) { return nouvelAgregat(m); });
+  var suiviesUpper = PERSONNES_SUIVIES.map(function(m) { return m.toUpperCase(); });
 
   // Personnes hors liste : un total + le détail par matricule
   var tiersTotal  = nouvelAgregat('Personnes tiers');
@@ -562,53 +564,6 @@ function getSuivi(semainePrec) {
     jours:     jours,
     precedent: precedent
   };
-}
-
-// ---------------------------------------------------------------
-//  EMPLOYÉS SUIVIS (ajout / retrait depuis l'écran Suivi semaine)
-// ---------------------------------------------------------------
-function getPersonnesSuivies() {
-  var raw = PropertiesService.getScriptProperties().getProperty(CLE_EMPLOYES);
-  if (raw) {
-    try {
-      var liste = JSON.parse(raw);
-      if (Array.isArray(liste)) return liste;
-    } catch (e) {}
-  }
-  return PERSONNES_SUIVIES.slice();
-}
-
-// Même forme que le matricule saisi sur le site (majuscules), espaces multiples réduits
-function normaliserEmploye(nom) {
-  return String(nom || '').trim().replace(/\s+/g, ' ').toUpperCase();
-}
-
-function modifierEmployes(nomBrut, ajouter) {
-  var nom = normaliserEmploye(nomBrut);
-  if (!nom) return { success: false, error: 'Nom manquant' };
-  if (!/^[A-Z0-9ÀÂÄÇÉÈÊËÎÏÔÖÙÛÜŸ' .-]{1,20}$/.test(nom)) {
-    return { success: false, error: 'Nom invalide (20 caractères max, lettres et chiffres)' };
-  }
-
-  var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
-  try {
-    var liste = getPersonnesSuivies();
-    var idx   = liste.indexOf(nom);
-    if (ajouter) {
-      if (idx !== -1) return { success: false, error: nom + ' est déjà suivi' };
-      if (liste.length >= MAX_EMPLOYES) return { success: false, error: MAX_EMPLOYES + ' employés maximum' };
-      liste.push(nom);
-    } else {
-      if (idx === -1) return { success: false, error: nom + ' n\'est pas dans la liste' };
-      liste.splice(idx, 1);
-    }
-    PropertiesService.getScriptProperties().setProperty(CLE_EMPLOYES, JSON.stringify(liste));
-    CacheService.getScriptCache().removeAll(['get_suivi', 'get_suivi_prec']);
-    return { success: true, employes: liste };
-  } finally {
-    lock.releaseLock();
-  }
 }
 
 // ---------------------------------------------------------------
@@ -684,12 +639,12 @@ function installerDeclencheurSemaine() {
 }
 
 // ---------------------------------------------------------------
-// Réponse JSONP si un callback est fourni (lecture par le site), JSON sinon
-function jsonpOut(p, obj) {
-  var json = JSON.stringify(obj);
-  var cb   = (p.callback || '').replace(/[^a-zA-Z0-9_]/g, '');
-  if (cb) return ContentService.createTextOutput(cb + '(' + json + ')').setMimeType(ContentService.MimeType.JAVASCRIPT);
-  return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
+// JSONP si un callback est fourni (le site peut lire le résultat), JSON sinon
+function repondre(p, obj) {
+  var cb = (p.callback || '').replace(/[^a-zA-Z0-9_]/g, '');
+  if (!cb) return jsonOk(obj);
+  return ContentService.createTextOutput(cb + '(' + JSON.stringify(obj) + ')')
+    .setMimeType(ContentService.MimeType.JAVASCRIPT);
 }
 
 function jsonOk(obj) {

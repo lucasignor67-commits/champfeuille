@@ -336,51 +336,17 @@
           <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
           Retour
         </button>
-        <div class="flex items-center gap-4">
-          <button onclick="toggleEmployesPanel()"
-            class="flex items-center gap-1.5 text-neutral-600 hover:text-amber-400 text-xs font-medium transition-colors">
-            <i data-lucide="users" class="w-3 h-3"></i>
-            Employés
-          </button>
-          <button onclick="fetchSuivi()"
-            class="flex items-center gap-1.5 text-neutral-600 hover:text-neutral-300 text-xs font-medium transition-colors">
-            <i data-lucide="refresh-cw" class="w-3 h-3"></i>
-            Actualiser
-          </button>
-        </div>
+        <button onclick="fetchSuivi()"
+          class="flex items-center gap-1.5 text-neutral-600 hover:text-neutral-300 text-xs font-medium transition-colors">
+          <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+          Actualiser
+        </button>
       </div>
 
       <!-- Titre + résumé -->
       <div>
         <h2 class="text-base font-semibold tracking-tight">Suivi semaine</h2>
         <p id="suivi-subtitle" class="text-xs text-neutral-500 mt-0.5">—</p>
-      </div>
-
-      <!-- Gestion des employés suivis (ouvert par le bouton « Employés ») -->
-      <div id="employes-panel" class="hidden rounded-2xl border border-amber-500/20 bg-neutral-900 overflow-hidden animate-fadeUp">
-        <div class="px-4 py-2.5 border-b border-neutral-800/60 flex items-center justify-between gap-2">
-          <span class="flex items-center gap-2">
-            <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
-            <span class="text-xs font-semibold text-neutral-300">Employés suivis</span>
-          </span>
-          <button onclick="toggleEmployesPanel()" aria-label="Fermer"
-            class="text-neutral-600 hover:text-neutral-300 text-sm leading-none px-1 transition-colors">✕</button>
-        </div>
-        <div id="employes-list" class="divide-y divide-neutral-800/60"></div>
-        <div class="px-4 py-3 border-t border-neutral-800/60 flex flex-col gap-2">
-          <div class="flex gap-2">
-            <input id="employe-input" type="text" placeholder="Nom de l'employé" maxlength="20"
-              autocomplete="off" autocapitalize="characters"
-              onkeydown="if(event.key==='Enter') ajouterEmploye()"
-              class="flex-1 min-w-0 rounded-lg bg-[#0f0f0f] border border-neutral-800 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 text-sm text-neutral-100 placeholder:text-neutral-700 px-3 py-2 outline-none transition-all uppercase placeholder:normal-case" />
-            <button onclick="ajouterEmploye()"
-              class="shrink-0 rounded-lg bg-amber-500 hover:bg-amber-400 text-black text-xs font-semibold px-3.5 transition-all active:scale-[.97]">
-              Ajouter
-            </button>
-          </div>
-          <p id="employes-error" class="hidden text-xs text-red-400"></p>
-          <p class="text-[10px] text-neutral-600">Un employé retiré n'a plus sa carte : ses contrats passent dans « Personnes tiers ».</p>
-        </div>
       </div>
 
       <!-- Choix de la semaine -->
@@ -446,6 +412,28 @@
       <!-- Cartes -->
       <div id="suivi-list" class="grid grid-cols-2 gap-2">
         <p class="text-xs text-neutral-600 text-center py-6">Chargement…</p>
+      </div>
+
+      <!-- Code d'accès -->
+      <div class="rounded-2xl border border-neutral-800 bg-neutral-900 overflow-hidden">
+        <div class="px-4 py-2.5 border-b border-neutral-800/60 flex items-center gap-2">
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+          <span class="text-xs font-semibold text-neutral-300">Code d'accès au site</span>
+        </div>
+        <div class="px-3 py-3 flex flex-col gap-2.5">
+          <div class="grid grid-cols-2 gap-2">
+            <input id="code-new" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Nouveau code" aria-label="Nouveau code"
+              class="w-full min-w-0 rounded-lg bg-[#0f0f0f] border border-neutral-800 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 text-center text-neutral-100 placeholder:text-neutral-700 placeholder:text-xs px-2 py-2 outline-none transition-all" />
+            <input id="code-confirm" type="text" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Confirmer" aria-label="Confirmer le code"
+              class="w-full min-w-0 rounded-lg bg-[#0f0f0f] border border-neutral-800 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 text-center text-neutral-100 placeholder:text-neutral-700 placeholder:text-xs px-2 py-2 outline-none transition-all"
+              onkeydown="if(event.key==='Enter') changerCode()" />
+          </div>
+          <button id="code-btn" onclick="changerCode()"
+            class="w-full rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-black font-semibold text-xs py-2.5 transition-all active:scale-[.97]">
+            Modifier le code
+          </button>
+          <p id="code-msg" class="text-xs" aria-live="polite"></p>
+        </div>
       </div>
 
       </div>
@@ -566,8 +554,14 @@
           autocomplete="off" autocapitalize="characters"
           class="w-full rounded-lg bg-[#0f0f0f] border border-neutral-800 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 text-2xl font-bold text-center tracking-widest text-neutral-100 placeholder:text-neutral-700 placeholder:font-normal placeholder:tracking-normal placeholder:text-lg px-3 py-4 outline-none transition-all" />
         <p class="text-center text-[11px] text-neutral-600">06 &nbsp;·&nbsp; 23 &nbsp;·&nbsp; R1</p>
-        <!-- Un bouton par employé suivi (rendu par renderRaccourcis) -->
-        <div id="matricule-raccourcis" class="flex flex-col gap-1.5"></div>
+        <button onclick="document.getElementById('matricule-input').value='MAMIE'; submitMatricule();" type="button"
+          class="w-full rounded-lg border border-neutral-800 hover:border-neutral-700 bg-[#0f0f0f] hover:bg-neutral-800/50 text-neutral-400 hover:text-neutral-200 text-xs font-semibold py-2 transition-all duration-150 active:scale-[.97]">
+          MAMIE
+        </button>
+        <button onclick="document.getElementById('matricule-input').value='SIENNA'; submitMatricule();" type="button"
+          class="w-full rounded-lg border border-neutral-800 hover:border-neutral-700 bg-[#0f0f0f] hover:bg-neutral-800/50 text-neutral-400 hover:text-neutral-200 text-xs font-semibold py-2 transition-all duration-150 active:scale-[.97]">
+          SIENNA
+        </button>
       </div>
 
       <div id="error-matricule" class="hidden items-center gap-2 rounded-lg bg-red-500/10 border border-red-500/20 px-3 py-2.5 text-xs text-red-400">
@@ -736,19 +730,20 @@
 
     // Compteur : deux appels lancés dans la même milliseconde doivent avoir des callbacks distincts
     let _jsonpSeq = 0;
-    function jsonp(url) {
+    function jsonp(url, { pin = accessPin, timeout = 10000 } = {}) {
       return new Promise((resolve, reject) => {
         const cb  = 'cb_' + Date.now() + '_' + (_jsonpSeq++);
         const s   = document.createElement('script');
-        const tid = setTimeout(() => { cleanup(); reject(new Error('Timeout')); }, 10000);
+        const tid = setTimeout(() => { cleanup(); reject(new Error('Timeout')); }, timeout);
         function cleanup() { clearTimeout(tid); delete window[cb]; if (s.parentNode) s.remove(); }
         window[cb] = (data) => {
           cleanup();
-          if (data && data.pinInvalide) lockSite('Code refusé, entrez le code à nouveau');
+          // pin différent = code en cours de saisie ou déjà remplacé : pas de verrouillage
+          if (data && data.pinInvalide && pin === accessPin) lockSite('Code refusé, entrez le code à nouveau');
           resolve(data);
         };
         s.onerror  = () => { cleanup(); reject(new Error('Script error')); };
-        s.src = url + '&pin=' + encodeURIComponent(accessPin) + '&callback=' + cb;
+        s.src = url + '&pin=' + encodeURIComponent(pin) + '&callback=' + cb;
         document.head.appendChild(s);
       });
     }
@@ -815,6 +810,7 @@
     // Pour changer : calculer SHA-256 du nouveau mdp et remplacer cette valeur
     const SUIVI_PWD_HASH = '0784f17ef5077470d47170379b9f126515fd258024fe4f6b3665a64a18b64c66';
     let suiviUnlocked = false;
+    let suiviPwd      = ''; // mot de passe saisi, exigé par le serveur pour changer le code d'accès
     let suiviSortKey  = 'contrats';
     let suiviSortAsc  = false;
     let suiviCache    = [];
@@ -867,94 +863,6 @@
       renderSuivi(suiviCache, false);
     }
 
-    // ── Employés suivis ──────────────────────────────────────────
-    // Liste par défaut, remplacée par celle d'Apps Script dès qu'elle est chargée
-    let employes = ['MAMIE', 'SIENNA'];
-
-    function setEmployes(liste) {
-      employes = liste;
-      renderRaccourcis();
-      renderEmployes();
-    }
-
-    // Boutons raccourcis de l'écran matricule
-    function renderRaccourcis() {
-      document.getElementById('matricule-raccourcis').innerHTML = employes.map(m =>
-        `<button type="button" data-m="${esc(m)}"
-           onclick="document.getElementById('matricule-input').value=this.dataset.m; submitMatricule();"
-           class="w-full rounded-lg border border-neutral-800 hover:border-neutral-700 bg-[#0f0f0f] hover:bg-neutral-800/50 text-neutral-400 hover:text-neutral-200 text-xs font-semibold py-2 transition-all duration-150 active:scale-[.97]">
-           ${esc(m)}
-         </button>`).join('');
-    }
-
-    function renderEmployes() {
-      const list = document.getElementById('employes-list');
-      list.innerHTML = employes.length
-        ? employes.map(m =>
-          `<div class="row-hover px-4 py-2 flex items-center justify-between gap-3">
-            <span class="text-xs font-semibold text-neutral-300 truncate">${esc(m)}</span>
-            <button type="button" data-m="${esc(m)}" onclick="retirerEmploye(this.dataset.m)"
-              class="shrink-0 rounded-lg border border-neutral-800 hover:border-red-500/40 hover:bg-red-500/5 text-neutral-500 hover:text-red-400 text-[10px] font-semibold px-2.5 py-1 transition-all active:scale-[.96]">
-              Retirer
-            </button>
-          </div>`).join('')
-        : '<p class="px-4 py-3 text-xs text-neutral-600">Aucun employé suivi</p>';
-    }
-
-    async function chargerEmployes() {
-      try {
-        const data = await jsonpCached(APPS_SCRIPT_URL + '?action=get_employes', 60000);
-        if (data.success && Array.isArray(data.employes)) setEmployes(data.employes);
-      } catch (e) { console.error('[CHAMP employés]', e); }
-    }
-
-    function toggleEmployesPanel() {
-      const panel = document.getElementById('employes-panel');
-      panel.classList.toggle('hidden');
-      document.getElementById('employes-error').classList.add('hidden');
-      if (!panel.classList.contains('hidden')) {
-        renderEmployes();
-        chargerEmployes();
-        setTimeout(() => document.getElementById('employe-input').focus(), 100);
-      }
-    }
-
-    async function modifierEmploye(nom, ajouter) {
-      const errEl = document.getElementById('employes-error');
-      errEl.classList.add('hidden');
-      showSpinner(true, ajouter ? 'Ajout…' : 'Retrait…');
-      try {
-        const data = await jsonp(APPS_SCRIPT_URL + '?action=' + (ajouter ? 'ajouter_employe' : 'retirer_employe') + '&nom=' + encodeURIComponent(nom));
-        if (data.success) {
-          if (ajouter) document.getElementById('employe-input').value = '';
-          invalidateFrontendCache();
-          setEmployes(data.employes);
-          fetchSuivi();
-        } else {
-          errEl.textContent = data.error || 'Action impossible';
-          errEl.classList.remove('hidden');
-        }
-      } catch (e) {
-        errEl.textContent = 'Erreur de connexion';
-        errEl.classList.remove('hidden');
-        console.error('[CHAMP employés]', e);
-      }
-      showSpinner(false);
-    }
-
-    function ajouterEmploye() {
-      const nom = document.getElementById('employe-input').value.trim().replace(/\s+/g, ' ').toUpperCase();
-      if (!nom) return;
-      modifierEmploye(nom, true);
-    }
-
-    function retirerEmploye(nom) {
-      if (!confirm(`Retirer ${nom} du suivi semaine ?`)) return;
-      modifierEmploye(nom, false);
-    }
-
-    document.addEventListener('DOMContentLoaded', renderRaccourcis);
-
     function loadSuiviProtected() {
       if (suiviUnlocked) { loadSuivi(); return; }
       showScreen('screen-suivi-lock');
@@ -989,6 +897,7 @@
       const hex = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
       if (hex === SUIVI_PWD_HASH) {
         suiviUnlocked = true;
+        suiviPwd = val;
         document.getElementById('suivi-pwd-input').value = '';
         err.classList.add('hidden');
         loadSuivi();
@@ -997,6 +906,37 @@
         document.getElementById('suivi-pwd-input').value = '';
         setTimeout(() => err.classList.add('hidden'), 2000);
       }
+    }
+
+    // ── Changement du code d'accès ───────────────────────────────
+    async function changerCode() {
+      const inp  = document.getElementById('code-new');
+      const inp2 = document.getElementById('code-confirm');
+      const btn  = document.getElementById('code-btn');
+      const msg  = document.getElementById('code-msg');
+      const show = (txt, color) => { msg.textContent = txt; msg.className = 'text-xs ' + color; };
+      const code = inp.value.trim();
+
+      if (btn.disabled) return;
+      if (!/^[0-9]{4}$/.test(code))   { show('Le code doit faire 4 chiffres', 'text-red-400'); return; }
+      if (code !== inp2.value.trim()) { show('Les deux codes sont différents', 'text-red-400'); return; }
+
+      btn.disabled = true;
+      show('Enregistrement…', 'text-neutral-500');
+      try {
+        const data = await jsonp(APPS_SCRIPT_URL + '?action=set_pin&nouveau=' + code + '&pwd=' + encodeURIComponent(suiviPwd), { timeout: 25000 });
+        if (data.success) {
+          unlockSite(code);
+          inp.value = inp2.value = '';
+          show('Code modifié', 'text-emerald-400');
+        } else {
+          show(data.error || 'Modification refusée', 'text-red-400');
+        }
+      } catch (e) {
+        show('Pas de réponse : le code a peut-être changé, vérifiez en rechargeant la page', 'text-red-400');
+        console.error('[CHAMP code]', e);
+      }
+      btn.disabled = false;
     }
 
     function loadSuivi() {

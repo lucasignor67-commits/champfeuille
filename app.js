@@ -1,18 +1,11 @@
 // ── Configuration ───────────────────────────────────────────────
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzTXDtxjqo1P_xeyJm0tCdze1XyS4Gyjz9jvUPB6-1wX6H6Baon3CeTmdRsOKaHps9sWw/exec';
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxHw9x9NaxuQp3x1B4A7_vY2QuEvkh6wMUeeZdq8TKof16CFKInt_RUEXrG931qALyYXQ/exec';
 
 // ── Code d'accès ─────────────────────────────────────────────────
-// SHA-256 du code PIN (ne pas stocker le code en clair). Le vrai contrôle est fait
-// par Apps Script à chaque requête : changer aussi PIN_ACCES dans Code.gs
-const ACCESS_PIN_HASH = 'cace9411359940daf16d2501867482846d34ebbb80940c911548bcf3018ece9d';
+// Le code est vérifié uniquement par Apps Script : il n'est pas dans le code du site
 let accessPin = '';  // code validé, envoyé avec chaque requête
 let pinSaisie = '';
 let pinBusy   = false;
-
-async function sha256Hex(s) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
-  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-}
 
 function syncPinDots() {
   document.querySelectorAll('#pin-dots .pin-dot').forEach((d, i) =>
@@ -23,20 +16,38 @@ function pinPress(k) {
   if (pinBusy) return;
   if (k === 'del') pinSaisie = pinSaisie.slice(0, -1);
   else if (pinSaisie.length < 4) pinSaisie += k;
-  document.getElementById('pin-error').textContent = '';
+  setPinMsg('');
   syncPinDots();
   if (pinSaisie.length === 4) checkPin();
 }
 
+// neutre = true : message d'attente (gris), sinon erreur (rouge)
+function setPinMsg(msg, neutre) {
+  const el = document.getElementById('pin-error');
+  el.textContent = msg;
+  el.classList.toggle('text-neutral-500', !!neutre);
+  el.classList.toggle('text-red-400', !neutre);
+}
+
 async function checkPin() {
   pinBusy = true;
-  if (await sha256Hex(pinSaisie) === ACCESS_PIN_HASH) {
-    unlockSite(pinSaisie);
-    return;
-  }
+  const pin  = pinSaisie;
   const dots = document.getElementById('pin-dots');
+  setPinMsg('Vérification…', true);
+  dots.classList.add('animate-pulse');
+  let msg;
+  try {
+    const data = await jsonp(APPS_SCRIPT_URL + '?action=check_pin', { pin, timeout: 25000 });
+    if (data.success) msg = '';
+    else msg = data.pinInvalide ? 'Code incorrect' : (data.error || 'Erreur, réessayez');
+  } catch (e) {
+    msg = 'Connexion impossible, réessayez';
+  }
+  dots.classList.remove('animate-pulse');
+  if (!msg) { unlockSite(pin); return; }
+
+  setPinMsg(msg);
   dots.classList.add('pin-wrong');
-  document.getElementById('pin-error').textContent = 'Code incorrect';
   setTimeout(() => {
     dots.classList.remove('pin-wrong');
     pinSaisie = '';
@@ -51,8 +62,8 @@ function unlockSite(pin) {
   pinBusy   = false;
   try { sessionStorage.setItem('champ_pin', pin); } catch (e) {}
   syncPinDots();
+  setPinMsg('');
   document.getElementById('pin-gate').classList.add('hidden');
-  if (typeof chargerEmployes === 'function') chargerEmployes(); // boutons raccourcis du matricule
 }
 
 // Réaffiche le digicode (code refusé par le serveur, par ex. après un changement de code)
@@ -62,7 +73,7 @@ function lockSite(msg) {
   pinBusy   = false;
   try { sessionStorage.removeItem('champ_pin'); } catch (e) {}
   syncPinDots();
-  document.getElementById('pin-error').textContent = msg || '';
+  setPinMsg(msg || '');
   document.getElementById('pin-gate').classList.remove('hidden');
 }
 
@@ -94,7 +105,6 @@ function startContract() {
   state = { prenom: '', nom: '', matricule: '', duree: 0, tarif: 'normal', paiement: 'Facture', rid: newRid() };
   syncTarifUI();
   syncPaiementUI();
-  if (typeof chargerEmployes === 'function') chargerEmployes();
   showScreen('screen-identite');
   setTimeout(() => document.getElementById('nom-input').focus(), 100);
 }
@@ -176,11 +186,7 @@ async function sendToSheets() {
     paiement:    state.paiement,
     statut:      'Fin',
     rid:         state.rid,
-    pin:         accessPin,
   });
-
-  const fullUrl    = `${APPS_SCRIPT_URL}?${params.toString()}`;
-  const TIMEOUT_MS = 25000; // Apps Script cold start peut prendre 15-20s
 
   if (!navigator.onLine) {
     showSpinner(false);
@@ -190,23 +196,25 @@ async function sendToSheets() {
     return;
   }
 
-  const controller = new AbortController();
-  const timer      = setTimeout(() => controller.abort(), TIMEOUT_MS);
-
+  let erreur = '';
   try {
-    await fetch(fullUrl, { method: 'GET', mode: 'no-cors', signal: controller.signal });
-    clearTimeout(timer);
-    if (typeof invalidateFrontendCache === 'function') invalidateFrontendCache();
-    _sending = false;
-    showSuccess(date, heureDebut, heureFin, temps, prix);
+    // Apps Script cold start peut prendre 15-20s
+    const data = await jsonp(`${APPS_SCRIPT_URL}?${params.toString()}`, { timeout: 25000 });
+    if (!data.success) erreur = data.pinInvalide ? 'Code refusé : contrat non enregistré, réessayez.' : (data.error || 'Enregistrement refusé.');
   } catch (err) {
-    clearTimeout(timer);
-    _sending = false;
     console.warn('[CHAMP] Envoi échoué :', err.message);
-    showSpinner(false);
-    showError('error-matricule', 'Connexion impossible. Vérifiez votre réseau et réessayez.');
-    showScreen('screen-matricule');
+    erreur = 'Connexion impossible. Vérifiez votre réseau et réessayez.';
   }
+  _sending = false;
+
+  if (erreur) {
+    showSpinner(false);
+    showError('error-matricule', erreur);
+    showScreen('screen-matricule');
+    return;
+  }
+  invalidateFrontendCache();
+  showSuccess(date, heureDebut, heureFin, temps, prix);
 }
 
 // ── Succès ───────────────────────────────────────────────────────
@@ -340,10 +348,14 @@ function capitalize(s) {
 
 // ── Touches Entrée ───────────────────────────────────────────────
 document.addEventListener('DOMContentLoaded', () => {
-  // Code déjà saisi dans cet onglet : pas besoin de le redemander
+  // Code déjà saisi dans cet onglet : revérifié par le serveur sans le redemander
   let saved = '';
   try { saved = sessionStorage.getItem('champ_pin') || ''; } catch (e) {}
-  if (saved) sha256Hex(saved).then(h => { if (h === ACCESS_PIN_HASH) unlockSite(saved); }).catch(() => {});
+  if (/^[0-9]{4}$/.test(saved)) {
+    pinSaisie = saved;
+    syncPinDots();
+    checkPin();
+  }
 
   // Clavier physique sur le digicode
   document.addEventListener('keydown', e => {

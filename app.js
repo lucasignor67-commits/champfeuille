@@ -1,5 +1,5 @@
 // ── Configuration ───────────────────────────────────────────────
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxZZuv9xFC6JMMLB0xIEIh1wOt5MiBkAgXQWi1LQQGijOJP3JBBKqvWPUcQViL2wI89Hw/exec';
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzTXDtxjqo1P_xeyJm0tCdze1XyS4Gyjz9jvUPB6-1wX6H6Baon3CeTmdRsOKaHps9sWw/exec';
 
 // ── Code d'accès ─────────────────────────────────────────────────
 // SHA-256 du code PIN (ne pas stocker le code en clair). Le vrai contrôle est fait

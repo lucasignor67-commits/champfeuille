@@ -1,5 +1,5 @@
 // ── Configuration ───────────────────────────────────────────────
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwvMTDFgWKqwI9V0FKpWyZBzR0RGwG7HfQwHvK7ERAT4MkZhhktFIPaFnhwX09sbWVFjQ/exec';
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzTXDtxjqo1P_xeyJm0tCdze1XyS4Gyjz9jvUPB6-1wX6H6Baon3CeTmdRsOKaHps9sWw/exec';
 
 // ── Code d'accès ─────────────────────────────────────────────────
 // Le code est vérifié uniquement par Apps Script : il n'est pas dans le code du site
@@ -64,6 +64,7 @@ function unlockSite(pin) {
   syncPinDots();
   setPinMsg('');
   document.getElementById('pin-gate').classList.add('hidden');
+  if (typeof chargerEmployes === 'function') chargerEmployes(); // boutons raccourcis du matricule
 }
 
 // Réaffiche le digicode (code refusé par le serveur, par ex. après un changement de code)
@@ -105,6 +106,7 @@ function startContract() {
   state = { prenom: '', nom: '', matricule: '', duree: 0, tarif: 'normal', paiement: 'Facture', rid: newRid() };
   syncTarifUI();
   syncPaiementUI();
+  if (typeof chargerEmployes === 'function') chargerEmployes();
   showScreen('screen-identite');
   setTimeout(() => document.getElementById('nom-input').focus(), 100);
 }

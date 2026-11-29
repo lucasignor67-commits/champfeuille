@@ -1,5 +1,5 @@
 // ── Configuration ───────────────────────────────────────────────
-const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzTXDtxjqo1P_xeyJm0tCdze1XyS4Gyjz9jvUPB6-1wX6H6Baon3CeTmdRsOKaHps9sWw/exec';
+const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyHTLT0-F-UKRHm2FyySe09k0Th5568HkiRJsW0BFTlYnSYboMR6tcYjaj4KQfbmW5XvA/exec';
 
 // ── Code d'accès ─────────────────────────────────────────────────
 // Le code est vérifié uniquement par Apps Script : il n'est pas dans le code du site
